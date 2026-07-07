@@ -23,6 +23,14 @@ def get_ai_generated_article(article_id: str):
         article = f.read()
     return article
 
+def get_source_article(article_id: str):
+    # Read the ground-truth source article(s) for this AI-generated draft
+    _mapping = get_article_mapping(article_id)
+    fpath = _mapping['source_file']
+    with open(fpath, 'r', encoding='utf-8') as f:
+        article = f.read()
+    return article
+
 def save_rectified_article(article_id: str, rectified_content: str):
     mapping = get_article_mapping(article_id)
     fpath = mapping['rectified_file']
@@ -46,9 +54,10 @@ def rectify_article(article_id: str):
     """
     
     ai_generated_content = get_ai_generated_article(article_id)
+    source_content = get_source_article(article_id)
     
     # PLUG YOUR CUSTOM RECTIFIER HERE
-    rectified_content = run(ai_generated_content)
+    rectified_content = run(ai_generated_content, source_content, article_id)
     ###################################
     
     save_rectified_article(article_id, rectified_content)
@@ -85,7 +94,7 @@ def test_rectifier(count: int):
 
 def rectify_all():
     """
-    Generate rectified articles for all 100 articles.
+    Generate rectified articles for all 104 articles.
     """
     # Load article mapping
     with open('article_mapping.json', 'r') as f:
@@ -115,7 +124,7 @@ if __name__ == "__main__":
     parser.add_argument(
         'command',
         choices=['test', 'rectify-all'],
-        help='Command to execute: "test" to process first 16 articles, "rectify-all" to process all 100 articles'
+        help='Command to execute: "test" to process first N articles, "rectify-all" to process all 104 articles'
     )
     parser.add_argument(
         '--count',
@@ -130,5 +139,5 @@ if __name__ == "__main__":
         print(f"Testing rectification system on first {args.count} articles...")
         test_rectifier(count=args.count)
     elif args.command == 'rectify-all':
-        print("Processing all 100 articles...")
+        print("Processing all 104 articles...")
         rectify_all()

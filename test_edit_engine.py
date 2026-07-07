@@ -1,0 +1,104 @@
+"""
+Lightweight self-contained tests for edit_engine.py -- no network/LLM calls,
+so these run instantly and can be part of a CI step or a pre-submission sanity check.
+
+Run with: python test_edit_engine.py
+"""
+from edit_engine import extract_json_array, apply_edits, preservation_ratio
+
+
+def test_extract_json_array_plain():
+    raw = '[{"old_text": "a", "new_text": "b", "reason": "x"}]'
+    assert extract_json_array(raw) == [{"old_text": "a", "new_text": "b", "reason": "x"}]
+
+
+def test_extract_json_array_with_fences():
+    raw = '```json\n[{"old_text": "a", "new_text": "b"}]\n```'
+    assert extract_json_array(raw) == [{"old_text": "a", "new_text": "b"}]
+
+
+def test_extract_json_array_with_preamble_and_postamble():
+    raw = 'Here are the edits:\n[{"old_text": "a", "new_text": "b"}]\nHope that helps!'
+    assert extract_json_array(raw) == [{"old_text": "a", "new_text": "b"}]
+
+
+def test_extract_json_array_empty_list():
+    raw = '  []  '
+    assert extract_json_array(raw) == []
+
+
+def test_apply_single_exact_edit():
+    text = "The Pacific Ocean covers 63 million square kilometers."
+    edits = [{"old_text": "63 million", "new_text": "165 million"}]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert rectified == "The Pacific Ocean covers 165 million square kilometers."
+    assert len(applied) == 1 and len(skipped) == 0
+
+
+def test_apply_edit_ambiguous_is_skipped_not_guessed():
+    text = "It is 12MP. It is 12MP again."
+    edits = [{"old_text": "12MP", "new_text": "48MP"}]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert rectified == text, "ambiguous edits must not be blindly applied"
+    assert len(applied) == 0 and len(skipped) == 1
+
+
+def test_apply_edit_fuzzy_whitespace_tolerance():
+    text = "The price is $1,099   for the base model."
+    edits = [{"old_text": "The price is $1,099 for the base model.",
+              "new_text": "The price is $1,199 for the base model."}]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert "1,199" in rectified
+    assert len(applied) == 1
+
+
+def test_apply_edit_not_found_is_skipped_not_crashed():
+    text = "Nothing to see here."
+    edits = [{"old_text": "this text does not exist anywhere", "new_text": "replacement"}]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert rectified == text
+    assert len(skipped) == 1
+
+
+def test_apply_edits_multiple_sequential():
+    text = "Alpha is 10. Beta is 20. Gamma is 30."
+    edits = [
+        {"old_text": "10", "new_text": "15"},
+        {"old_text": "30", "new_text": "35"},
+    ]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert rectified == "Alpha is 15. Beta is 20. Gamma is 35."
+    assert len(applied) == 2 and len(skipped) == 0
+
+
+def test_malformed_edit_object_does_not_crash():
+    text = "Some text."
+    edits = ["not a dict", {"old_text": "", "new_text": "x"}]
+    rectified, applied, skipped = apply_edits(text, edits)
+    assert rectified == text
+    assert len(skipped) == 2
+
+
+def test_preservation_ratio_identical():
+    assert preservation_ratio("abc", "abc") == 1.0
+
+
+def test_preservation_ratio_partial_change():
+    ratio = preservation_ratio("abcdefgh", "abcXefgh")
+    assert 0 < ratio < 1.0
+
+
+if __name__ == '__main__':
+    tests = [obj for name, obj in list(globals().items()) if name.startswith('test_')]
+    passed, failed = 0, 0
+    for t in tests:
+        try:
+            t()
+            print(f"OK   {t.__name__}")
+            passed += 1
+        except AssertionError as e:
+            print(f"FAIL {t.__name__}: {e}")
+            failed += 1
+    print(f"\n{passed} passed, {failed} failed")
+    if failed:
+        raise SystemExit(1)
