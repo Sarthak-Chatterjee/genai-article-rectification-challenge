@@ -44,13 +44,23 @@ def rectify_article(article_id: str):
     Returns:
         str: The rectified article content
     """
+    # 1. Fetch paths from mapping
+    mapping = get_article_mapping(article_id)
     
-    ai_generated_content = get_ai_generated_article(article_id)
+    # 2. Read the AI-generated article text
+    ai_fpath = mapping['ai_generated_file']
+    with open(ai_fpath, 'r', encoding='utf-8') as f:
+        ai_generated_content = f.read()
+        
+    # 3. Read the ground-truth source article text
+    source_fpath = mapping['source_file']
+    with open(source_fpath, 'r', encoding='utf-8') as f:
+        source_content = f.read()
     
-    # PLUG YOUR CUSTOM RECTIFIER HERE
-    rectified_content = run(ai_generated_content)
-    ###################################
+    # 4. Run the advanced rectification logic passing BOTH texts
+    rectified_content = run(ai_generated_content, source_content)
     
+    # 5. Save the output cleanly
     save_rectified_article(article_id, rectified_content)
     
     print(f"✓ Rectified {article_id}")
