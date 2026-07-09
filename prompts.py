@@ -25,6 +25,7 @@ For each error, produce ONE minimal edit that fixes ONLY that error. Leave every
 
 Rules for each edit:
 - "old_text" MUST be copied character-for-character from the DRAFT ARTICLE (an exact contiguous span). Keep it as short as possible while still being uniquely identifiable in the draft -- usually just the wrong word(s) or number, plus 1-3 surrounding words only if needed for uniqueness.
+- IMPORTANT: if the phrase you want to correct (or similar wording) appears more than once anywhere in the draft, "old_text" MUST include enough surrounding words that it uniquely matches only the one occurrence you mean to fix. A short span that could match multiple places in the draft cannot be applied safely and will be discarded, so when in doubt, include more context rather than less.
 - "new_text" is the corrected version of that exact span, in the same tone and style, changing only what is needed to make it factually correct.
 - Never include correct, unrelated content inside old_text/new_text.
 - If a number, name, date, or spec appears correctly elsewhere in the draft, do not touch it.

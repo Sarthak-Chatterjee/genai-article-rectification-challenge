@@ -1,0 +1,5 @@
+[
+  {"old_text": "Sanjay Sood", "new_text": "Sonu Sood", "reason": "Correct actor name"},
+  {"old_text": "Mallika Arora", "new_text": "Malaika Arora", "reason": "Correct spelling of name"},
+  {"old_text": "₹2,150 crore", "new_text": "₹215 crore", "reason": "Correct worldwide gross figure"}
+]

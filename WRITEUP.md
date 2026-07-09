@@ -60,6 +60,52 @@ unique) before spending budget on the full 104-article run.
   instructions), that script isn't expected to return meaningful data against `api.groq.com` — usage
   can instead be checked on the Groq console.
 
+## Debugging notes from the eval run
+Running `evaluate.py` against the 10 gold references on a free Groq key surfaced two real
+issues, both now fixed:
+
+1. **Windows log-encoding crash on non-Latin scripts.** One of the source articles is in
+   Hindi/Nepali (Devanagari script). The log file was opened with the platform-default encoding
+   (`cp1252` on Windows), which can't represent those characters, so every log line touching that
+   content silently failed to write. Fixed by opening the log file with `encoding='utf-8'`
+   explicitly, and by mirroring all logs to the console too, so failures are visible immediately
+   instead of requiring a separate log file to debug.
+2. **Silent truncation on the reasoning model.** `gpt-oss-120b` spends output tokens on internal
+   reasoning before writing its final answer. Without an explicit `max_tokens`, articles needing
+   many corrections could have their JSON edit list cut off mid-response, which failed to parse and
+   fell back (correctly, but silently) to returning the article unchanged — 7 of the first 10 test
+   articles got zero edits applied as a result, despite the gold references proving real corrections
+   were needed. Fixed three ways: (a) explicit, generous `max_tokens`; (b) surfacing `finish_reason`
+   so a `'length'` (truncated) response is logged as an actionable warning instead of a silent
+   no-op; (c) a best-effort JSON-repair step that salvages whichever edits were fully written before
+   the cutoff, rather than discarding the entire response over one incomplete trailing object.
+
+`evaluate.py` now prints `proposed/applied/skipped/finish_reason` per article directly to the
+console, so this kind of issue is visible on the very next run instead of requiring a log-file dive.
+
+3. **Rate-limit risk over 104 sequential calls.** The eval run showed noticeable latency variance
+   between calls (a few seconds to ~90s), consistent with a free-tier rate limit occasionally being
+   brushed up against. Added a small fixed pacing delay between articles in `rectifier.py`'s
+   `rectify_all()`/`test()` loops to reduce how often that happens across the full 104-article run,
+   on top of the existing per-call retry/backoff in `llm_client.py`.
+
+4. **Hard TPM (tokens-per-minute) ceiling, not a transient rate limit.** Once `max_tokens` was
+   raised to fix the truncation issue above, every request started failing with `413 Request too
+   large ... tokens per minute (TPM): Limit 8000`. This account's free tier caps `openai/gpt-oss-120b`
+   at 8,000 tokens per request (prompt + `max_tokens` combined) -- and critically, this is a
+   **structural** rejection, not a transient one: retrying the identical request four times in a row
+   failed identically every time, since a request that's too large can never succeed by simply
+   waiting and resending it. Fixed by:
+   - Estimating prompt size with a cheap heuristic (`llm_client.estimate_tokens`) and sizing
+     `max_tokens` adaptively so `prompt + max_tokens` stays safely under the 8,000 limit, instead of
+     using one fixed value regardless of how long a given article's source material is.
+   - Detecting this specific error pattern in the retry loop and **shrinking** `max_tokens` before
+     the next attempt, rather than retrying unchanged -- so a bad initial estimate self-corrects
+     within the same article instead of exhausting all retries on a doomed request.
+   - The token estimator is deliberately more conservative for non-ASCII text (Devanagari, etc.),
+     since English-centric BPE tokenizers typically use more tokens per character for those scripts
+     than for plain ASCII, and under-estimating would just recreate the same 413.
+
 ## What I'd improve with more time/budget
 - A second "critic" LLM pass that reviews the proposed edit list against the source before
   applying it, to catch cases where the first pass missed a subtler hallucination.

@@ -19,7 +19,7 @@ import shutil
 from pathlib import Path
 import difflib
 
-from rectification_system import run
+from rectification_system import _rectify_with_stats
 
 GOLD_BACKUP_DIR = Path('reference_gold_backup')
 EVAL_OUTPUT_DIR = Path('eval_output')
@@ -53,7 +53,7 @@ def main():
         source_content = Path(mapping[aid]['source_file']).read_text(encoding='utf-8')
         gold_content = gold_path.read_text(encoding='utf-8')
 
-        our_output = run(ai_content, source_content, aid)
+        our_output, edit_stats = _rectify_with_stats(ai_content, source_content, aid)
         (EVAL_OUTPUT_DIR / f'{aid}.txt').write_text(our_output, encoding='utf-8')
 
         sim_to_gold = difflib.SequenceMatcher(None, our_output, gold_content).ratio()
@@ -65,10 +65,15 @@ def main():
             'similarity_to_gold': round(sim_to_gold, 3),
             'our_preservation': round(our_preservation, 3),
             'gold_preservation': round(gold_preservation, 3),
+            **edit_stats,
         })
 
         print(f"{aid}: similarity_to_gold={sim_to_gold:.3f}  "
               f"our_preservation={our_preservation:.3f}  gold_preservation={gold_preservation:.3f}")
+        print(f"    edits: proposed={edit_stats['proposed']} applied={edit_stats['applied']} "
+              f"skipped={edit_stats['skipped']} finish_reason={edit_stats['finish_reason']}"
+              + (f" llm_error={edit_stats['llm_error']}" if edit_stats['llm_error'] else "")
+              + (f" parse_error={edit_stats['parse_error']}" if edit_stats['parse_error'] else ""))
 
     if results:
         avg_sim = sum(r['similarity_to_gold'] for r in results) / len(results)

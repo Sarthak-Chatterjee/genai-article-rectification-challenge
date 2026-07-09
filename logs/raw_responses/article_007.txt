@@ -1,0 +1,9 @@
+[
+  {"old_text": "2024 UAE T20I Tri-Series final", "new_text": "2025 UAE T20I Tri-Series final", "reason": "incorrect year"},
+  {"old_text": "defended 154", "new_text": "defended 141", "reason": "incorrect target score"},
+  {"old_text": "four-wicket haul and fifer", "new_text": "five-wicket haul", "reason": "incorrect wicket count"},
+  {"old_text": "collapsed from 28/1 to 32/6", "new_text": "collapsed", "reason": "unsupported detail"},
+  {"old_text": "winning the 2024 ICC T20 World Cup", "new_text": "playing in the 2024 UAE T20I Tri-Series", "reason": "Afghanistan did not win World Cup"},
+  {"old_text": "as per Cricbuzz, this became the second-lowest total by a full-member team in T20 World Cups.", "new_text": "this is Afghanistan's lowest all-out total against a full-member side.", "reason": "incorrect claim about World Cup records"},
+  {"old_text": "Only in one other T20I have Bangladesh been bowled out for a sub-80 total.", "new_text": "Only in one other T20I have Afghanistan been bowled out for a sub-80 total.", "reason": "incorrect team referenced"}
+]

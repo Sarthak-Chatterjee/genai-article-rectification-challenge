@@ -1,0 +1,7 @@
+[
+  {"old_text": "WWDC in June 2025", "new_text": "the “Awe Dropping” event on September 9, 2025", "reason": "incorrect launch event and date"},
+  {"old_text": "$1,34,900", "new_text": "Rs. 1,34,900", "reason": "wrong currency for Indian price"},
+  {"old_text": "titanium build", "new_text": "aluminium build", "reason": "material of iPhone 17 Pro is aluminium, not titanium"},
+  {"old_text": "graphene-based cooling system", "new_text": "vapor chamber cooling system", "reason": "incorrect cooling system type"},
+  {"old_text": "30,000-nits", "new_text": "3,000-nits", "reason": "incorrect peak outdoor brightness value"}
+]

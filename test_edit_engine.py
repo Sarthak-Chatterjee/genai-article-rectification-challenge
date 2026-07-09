@@ -27,6 +27,29 @@ def test_extract_json_array_empty_list():
     assert extract_json_array(raw) == []
 
 
+def test_extract_json_array_repairs_truncated_response():
+    # Simulates a reasoning model running out of output tokens mid-response --
+    # the array never closes and the last object is cut off mid-field.
+    raw = '[{"old_text": "a", "new_text": "b", "reason": "x"}, {"old_text": "c", "new_te'
+    result = extract_json_array(raw)
+    assert result == [{"old_text": "a", "new_text": "b", "reason": "x"}]
+
+
+def test_extract_json_array_repairs_truncated_with_trailing_comma_only():
+    raw = '[{"old_text": "a", "new_text": "b"},'
+    result = extract_json_array(raw)
+    assert result == [{"old_text": "a", "new_text": "b"}]
+
+
+def test_extract_json_array_no_array_at_all_raises():
+    raw = 'The article has no factual errors.'
+    try:
+        extract_json_array(raw)
+        assert False, "expected an error when no '[' is present"
+    except ValueError:
+        pass
+
+
 def test_apply_single_exact_edit():
     text = "The Pacific Ocean covers 63 million square kilometers."
     edits = [{"old_text": "63 million", "new_text": "165 million"}]

@@ -1,0 +1,17 @@
+[
+  {
+    "old_text": "around 3,000 South Korean nationals",
+    "new_text": "about 475 workers, including more than 300 South Korean nationals",
+    "reason": "Correct number of detainees per source"
+  },
+  {
+    "old_text": "Asiana Airlines",
+    "new_text": "Korean Air",
+    "reason": "Correct airline operating charter flight per source"
+  },
+  {
+    "old_text": "LG Energy Solution",
+    "new_text": "LG Energy Solutions",
+    "reason": "Correct company name per source"
+  }
+]

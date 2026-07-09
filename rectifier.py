@@ -1,7 +1,14 @@
 import json
+import time
 import argparse
 from pathlib import Path
 from rectification_system import run
+
+# Small pause between articles during the big batch run. Groq's free tier has
+# per-minute rate limits; 104 back-to-back calls with zero pacing risks 429s
+# that then have to be recovered via llm_client's retry/backoff anyway. A
+# cheap fixed delay here reduces how often that happens in the first place.
+PACING_DELAY_SECONDS = 1.5
 
 def get_article_mapping(article_id: str):
     # Load article mapping to get file paths
@@ -21,6 +28,9 @@ def get_ai_generated_article(article_id: str):
     fpath = _mapping['ai_generated_file']
     with open(fpath, 'r', encoding='utf-8') as f:
         article = f.read()
+    # remove trailing Error Annotations and subsequent content after the last "Error Annotations" section:
+    if "Error Annotations" in article:
+        article = article.rsplit("**Error Annotations", 1)[0].strip()
     return article
 
 def get_source_article(article_id: str):
@@ -91,6 +101,9 @@ def test_rectifier(count: int):
         except Exception as e:
             print(f"✗ Error processing {article_id}: {str(e)}")
 
+        if i < min(count, len(articles)) - 1:
+            time.sleep(PACING_DELAY_SECONDS)
+
 
 def rectify_all():
     """
@@ -111,6 +124,9 @@ def rectify_all():
             rectify_article(article_id)
         except Exception as e:
             print(f"✗ Error processing {article_id}: {str(e)}")
+
+        if i < total - 1:
+            time.sleep(PACING_DELAY_SECONDS)
     
     print(f"\n{'='*50}")
     print(f"Completed! Processed {total} articles.")

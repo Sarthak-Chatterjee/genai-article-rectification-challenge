@@ -1,0 +1,7 @@
+[
+  {"old_text": "14%", "new_text": "41%", "reason": "correct stock gain percentage for 2025"},
+  {"old_text": "since 2012", "new_text": "since 2017", "reason": "correct reference year for biggest annual jump"},
+  {"old_text": "1,000cc", "new_text": "1,200 cc", "reason": "correct petrol engine capacity definition for small cars"},
+  {"old_text": "GST rates on small cars reduced from 18% to 12%", "new_text": "GST rates on small cars reduced from 28% to 18%", "reason": "correct GST rate reduction details"},
+  {"old_text": "Morgan Stanley", "new_text": "Bank of America Securities", "reason": "correct brokerage that raised target price"}
+]

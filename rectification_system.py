@@ -13,10 +13,21 @@ brief -- and it costs fewer output tokens than a full rewrite.
 Safety guarantees (so `rectify-all` can never get stuck on one bad article):
 - LLM call failures are retried, then fall back to returning the original
   content unchanged.
-- Malformed / non-JSON model output falls back to the original content.
+- Malformed / truncated JSON model output is repaired where possible, and
+  falls back to the original content if it can't be salvaged at all.
 - Ambiguous or unlocatable edits are skipped individually and logged --
   they don't block the other valid edits for that same article.
 - Nothing in this module raises an exception out to the caller.
+
+Debugging aids:
+- Logs go to both the console and logs/rectification.log (UTF-8 -- earlier
+  version used the platform default encoding, which crashes on Windows for
+  non-Latin scripts like Hindi/Nepali).
+- If the model's response can't be parsed at all, the raw response is dumped
+  to logs/raw_responses/<article_id>.txt for post-mortem inspection.
+- run() itself only returns the rectified string (required by rectifier.py's
+  contract); _rectify_with_stats() is the same logic but also returns a stats
+  dict, used by evaluate.py for richer per-article diagnostics.
 """
 
 import logging
@@ -28,11 +39,16 @@ from edit_engine import extract_json_array, apply_edits, preservation_ratio
 
 LOG_DIR = Path('logs')
 LOG_DIR.mkdir(exist_ok=True)
+RAW_RESPONSE_DIR = LOG_DIR / 'raw_responses'
+RAW_RESPONSE_DIR.mkdir(exist_ok=True)
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(message)s',
-    handlers=[logging.FileHandler(LOG_DIR / 'rectification.log')],
+    handlers=[
+        logging.FileHandler(LOG_DIR / 'rectification.log', encoding='utf-8'),
+        logging.StreamHandler(),  # mirror to console so you don't have to open the log file
+    ],
 )
 logger = logging.getLogger(__name__)
 
@@ -41,45 +57,66 @@ logger = logging.getLogger(__name__)
 LOW_PRESERVATION_WARNING_THRESHOLD = 0.7
 
 
-def run(ai_generated_content: str, source_content: str = "", article_id: str = "") -> str:
-    """
-    Rectify an AI-generated article by cross-referencing it with the source text.
+def _rectify_with_stats(ai_generated_content: str, source_content: str = "", article_id: str = ""):
+    """Same logic as run(), but also returns a stats dict for debugging/eval.
 
-    Args:
-        ai_generated_content: The AI-generated article text to be corrected
-        source_content: The ground-truth source article(s) this draft was based on
-        article_id: Identifier used only for logging
-
-    Returns:
-        str: The rectified article content. Never raises -- any internal
-        failure falls back to the original content unchanged, so `rectify-all`
-        always produces a file for every article.
+    Returns (rectified_text, stats) where stats has keys:
+        proposed, applied, skipped, skip_details, preservation_ratio,
+        finish_reason, llm_error, parse_error
     """
+    stats = {
+        'proposed': 0, 'applied': 0, 'skipped': 0, 'skip_details': [],
+        'preservation_ratio': 1.0, 'finish_reason': None,
+        'llm_error': None, 'parse_error': None,
+    }
+
     try:
         if not source_content.strip():
             logger.warning(f"[{article_id}] No source content available -- returning draft unchanged.")
-            return ai_generated_content
+            return ai_generated_content, stats
 
         user_prompt = USER_PROMPT_TEMPLATE.format(source=source_content, draft=ai_generated_content)
 
         try:
-            raw_response = call_llm(SYSTEM_PROMPT, user_prompt)
+            raw_response, finish_reason = call_llm(SYSTEM_PROMPT, user_prompt)
+            stats['finish_reason'] = finish_reason
+            if finish_reason == 'length':
+                logger.warning(
+                    f"[{article_id}] Response was TRUNCATED (finish_reason='length') -- "
+                    f"the model ran out of output tokens. Attempting JSON repair; "
+                    f"consider raising max_tokens in llm_client.py if this recurs."
+                )
+            dump_path = RAW_RESPONSE_DIR / f'{article_id or "unknown"}.txt'
+            dump_path.write_text(raw_response, encoding='utf-8')
         except Exception as e:
+            stats['llm_error'] = str(e)
             logger.error(f"[{article_id}] LLM call failed after retries: {e}. Returning draft unchanged.")
-            return ai_generated_content
+            return ai_generated_content, stats
 
         try:
             edits = extract_json_array(raw_response)
         except Exception as e:
-            logger.error(f"[{article_id}] Failed to parse LLM JSON output: {e}\nRaw (first 500 chars): {raw_response[:500]}")
-            return ai_generated_content
+            stats['parse_error'] = str(e)
+            # dump_path = RAW_RESPONSE_DIR / f'{article_id or "unknown"}.txt'
+            # dump_path.write_text(raw_response, encoding='utf-8')
+            logger.error(
+                f"[{article_id}] Failed to parse LLM JSON output ({e}). "
+                f"Raw response saved to {dump_path} for inspection. Returning draft unchanged."
+            )
+            return ai_generated_content, stats
 
         if not isinstance(edits, list):
+            stats['parse_error'] = f"expected list, got {type(edits).__name__}"
             logger.error(f"[{article_id}] Expected a JSON list of edits, got {type(edits).__name__}. Returning draft unchanged.")
-            return ai_generated_content
+            return ai_generated_content, stats
 
         rectified, applied, skipped = apply_edits(ai_generated_content, edits)
         ratio = preservation_ratio(ai_generated_content, rectified)
+
+        stats.update({
+            'proposed': len(edits), 'applied': len(applied), 'skipped': len(skipped),
+            'skip_details': skipped, 'preservation_ratio': ratio,
+        })
 
         logger.info(
             f"[{article_id}] proposed={len(edits)} applied={len(applied)} "
@@ -92,14 +129,25 @@ def run(ai_generated_content: str, source_content: str = "", article_id: str = "
         if ratio < LOW_PRESERVATION_WARNING_THRESHOLD:
             logger.warning(f"[{article_id}] LOW preservation ratio ({ratio:.3f}) -- flag for manual review.")
 
-        # Guard against the model wrapping output in a fence despite instructions.
         rectified = rectified.strip()
         if rectified.startswith('```'):
             rectified = rectified.strip('`').strip()
 
-        return rectified
+        return rectified, stats
 
     except Exception as e:
-        # Absolute last-resort safety net -- rectify-all must never stop.
         logger.exception(f"[{article_id}] Unexpected error during rectification: {e}")
-        return ai_generated_content
+        return ai_generated_content, stats
+
+
+def run(ai_generated_content: str, source_content: str = "", article_id: str = "") -> str:
+    """
+    Rectify an AI-generated article by cross-referencing it with the source text.
+
+    Returns:
+        str: The rectified article content. Never raises -- any internal
+        failure falls back to the original content unchanged, so `rectify-all`
+        always produces a file for every article.
+    """
+    rectified_text, _stats = _rectify_with_stats(ai_generated_content, source_content, article_id)
+    return rectified_text

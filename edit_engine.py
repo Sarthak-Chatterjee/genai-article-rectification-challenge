@@ -15,11 +15,42 @@ Design goals:
 import json
 import re
 import difflib
+import unicodedata
+
+
+def normalize(s: str) -> str:
+    """Canonicalize Unicode composition (NFC). Needed because the model's
+    output and the on-disk text can render identically but use different
+    underlying byte sequences for the same visual characters -- this is
+    common with Indic scripts (Devanagari, etc.) where a character can be a
+    single precomposed codepoint or a base+combining-mark sequence. Without
+    this, exact-match AND the whitespace/quote fuzzy fallback both fail
+    silently on such text."""
+    return unicodedata.normalize('NFC', s)
+
+
+def _attempt_json_repair(text: str):
+    """Best-effort recovery for a truncated JSON array (e.g. the model ran out
+    of output tokens mid-response). Trims back to the last fully-closed `{...}`
+    object and discards whatever incomplete object came after it, rather than
+    throwing away every edit the model did manage to finish.
+
+    This is inherently a heuristic (it assumes '}' marks a real object boundary,
+    which could rarely be wrong if a value itself contains a literal '}'), but
+    it recovers real, usable edits from a truncated response instead of falling
+    back to zero edits."""
+    last_close = text.rfind('}')
+    if last_close == -1:
+        raise ValueError("no complete edit objects found to repair")
+    repaired = text[:last_close + 1].rstrip().rstrip(',')
+    if not repaired.endswith(']'):
+        repaired += ']'
+    return json.loads(repaired)
 
 
 def extract_json_array(raw_text: str):
-    """Extract a JSON array from raw LLM output, tolerating markdown fences
-    and any stray preamble/postamble text the model adds despite instructions."""
+    """Extract a JSON array from raw LLM output, tolerating markdown fences,
+    stray preamble/postamble text, and truncated (cut-off) responses."""
     text = raw_text.strip()
 
     text = re.sub(r'^```(?:json)?\s*', '', text)
@@ -27,11 +58,20 @@ def extract_json_array(raw_text: str):
     text = text.strip()
 
     start = text.find('[')
-    end = text.rfind(']')
-    if start != -1 and end != -1 and end > start:
-        text = text[start:end + 1]
+    if start == -1:
+        raise ValueError("no JSON array found in model output")
+    text = text[start:]
 
-    return json.loads(text)
+    end = text.rfind(']')
+    if end != -1:
+        try:
+            return json.loads(text[:end + 1])
+        except json.JSONDecodeError:
+            pass  # falls through to repair below
+
+    # Either there's no closing ']' at all, or the naive slice didn't parse --
+    # both point to a truncated response. Try to salvage the complete objects.
+    return _attempt_json_repair(text)
 
 
 def _build_fuzzy_pattern(old_text: str):
@@ -65,6 +105,7 @@ def apply_edits(text: str, edits: list):
     Returns (rectified_text, applied_edits, skipped_edits). Never raises --
     any edit that can't be safely located is skipped and reported, not guessed at.
     """
+    text = normalize(text)
     applied, skipped = [], []
 
     for edit in edits:
@@ -72,8 +113,8 @@ def apply_edits(text: str, edits: list):
             skipped.append({'raw': edit, 'skip_reason': 'edit is not an object'})
             continue
 
-        old = (edit.get('old_text') or '').strip()
-        new = edit.get('new_text', '')
+        old = normalize((edit.get('old_text') or '').strip())
+        new = normalize(edit.get('new_text', ''))
 
         if not old:
             skipped.append({**edit, 'skip_reason': 'empty old_text'})
