@@ -1,5 +1,5 @@
 [
-  {"old_text": "28-year-old", "new_text": "26-year-old", "reason": "Age incorrect; source states he was 26"},
-  {"old_text": "Barwala in Hisar district of Haryana, India", "new_text": "Brah Kalan in Jind district of Haryana, India", "reason": "Location incorrect; source says Brah Kalan, Jind district"},
-  {"old_text": "2021", "new_text": "2022", "reason": "Year of illegal migration incorrect; source says 2022"}
+  {"old_text": "28-year-old", "new_text": "26-year-old", "reason": "source states the victim was 26 years old"},
+  {"old_text": "Barwala in Hisar district of Haryana, India", "new_text": "Brah Kalan in Jind district of Haryana, India", "reason": "source identifies his hometown as Brah Kalan in Jind district"},
+  {"old_text": "2021", "new_text": "2022", "reason": "source says he migrated to the US in 2022 via the donkey route"}
 ]

@@ -106,9 +106,59 @@ console, so this kind of issue is visible on the very next run instead of requir
      since English-centric BPE tokenizers typically use more tokens per character for those scripts
      than for plain ASCII, and under-estimating would just recreate the same 413.
 
+## Quality issues found by comparing against the gold-standard articles
+
+Running against the 10 gold references surfaced four distinct failure modes beyond the
+infrastructure bugs above -- these are reasoning/quality issues, not crashes, so they needed a
+different kind of fix (prompting + a couple of deterministic guardrails, rather than retry logic).
+
+1. **Swapped/reversed facts fixed on only one side.** E.g. "titanium build instead of aluminium
+   body" (both words swapped relative to source) was corrected to "aluminium build instead of
+   aluminium body" -- the model fixed one occurrence and left a self-contradictory duplicate.
+   Added a worked few-shot example in `prompts.py` showing that a swap must be fixed as **one**
+   edit spanning both halves, not two independent single-word edits. As a safety net that doesn't
+   depend on the model getting this right, `edit_engine.detect_possible_contradictions()` scans the
+   final text for "same word on both sides of a contrast connector" (instead of / rather than /
+   unlike) and logs it as a manual-review flag. It's a heuristic, not an automatic fix -- properly
+   resolving it requires re-reasoning about the sentence, which is the prompt's job.
+
+2. **Grammar cascades (a/an) left behind.** Fixing "12MP" to "18MP" without updating the preceding
+   "a" to "an" produces "a 18MP", which is wrong. Added an explicit rule + worked example instructing
+   the model to extend the edit span to cover agreement words whenever the correction changes what's
+   grammatically required.
+
+3. **Over-broad deletions swallowing true content.** A paragraph mixing one true sentence with two
+   fabricated ones got deleted in its entirety, when only the fabricated tail should have been
+   removed. Added a worked example contrasting the wrong (delete-everything) and correct
+   (delete-only-the-fake-part) edits for exactly this pattern.
+
+4. **The most serious one: inventing a *different* ungrounded fact to replace a detected error.**
+   In the Afghanistan cricket example, the model correctly identified "winning the tournament" as
+   false, but replaced it with a fabricated "UAE T20I Tri-Series" that appears nowhere in the source,
+   instead of the source's actual "reached the semi-final". This can't be fully solved by prompting
+   alone (though Example E in the few-shot set now explicitly instructs the model not to guess), so
+   it's also enforced in code: `edit_engine.is_grounded()` checks whether a proposed `new_text` shares
+   meaningful vocabulary (numbers, acronyms, and content words) with the source material, and
+   `filter_grounded_edits()` blocks any edit that fails this check before it's ever applied. The
+   design choice here is deliberate: an uncorrected known error is safer than a confidently-stated
+   new one, because the former is at least recognizable as unfixed, while the latter looks like a
+   deliberate, verified correction.
+
+5. **Formatting/symbol substitution.** ₹1,34,900 (source) was "corrected" to Rs. 1,34,900 -- factually
+   equivalent, but not what the source actually uses. Added a worked example instructing the model to
+   copy the exact symbol/format from the source rather than an equivalent representation.
+
+The groundedness check (#4) is a heuristic word-overlap ratio, not a semantic entailment check --
+it will occasionally under- or over-trust an edit if the source phrases the same fact very
+differently (e.g. "18-megapixel" vs "18MP"). It's tuned to a moderate threshold specifically so it
+catches wholesale fabrication (near-zero vocabulary overlap) without being so strict that it
+rejects legitimate corrections phrased slightly differently than the source.
+
 ## What I'd improve with more time/budget
-- A second "critic" LLM pass that reviews the proposed edit list against the source before
-  applying it, to catch cases where the first pass missed a subtler hallucination.
+- A second "critic" LLM pass that reviews the proposed edit list (or the final rectified text)
+  against the source before finalizing -- this would catch groundedness and contradiction issues
+  semantically instead of via the heuristic word-overlap/regex checks currently used, at the cost
+  of a second API call (and a second chance to hit the TPM ceiling) per article.
 - Replacing the whitespace-tolerant regex fallback with a proper fuzzy-match library for edge cases
   where the model paraphrases `old_text` slightly instead of quoting it exactly.
 

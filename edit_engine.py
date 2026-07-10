@@ -16,7 +16,9 @@ import json
 import re
 import difflib
 import unicodedata
+import logging
 
+logger = logging.getLogger(__name__)
 
 def normalize(s: str) -> str:
     """Canonicalize Unicode composition (NFC). Needed because the model's
@@ -122,6 +124,10 @@ def apply_edits(text: str, edits: list):
 
         occurrences = text.count(old)
 
+        # if there's exactly one occurrence, replace it;
+        # if none, try fuzzy find; 
+        # if multiple, 
+        # 1. for single word old_text, replace all occurrences; 2. for multi-word old_text, skip and log ambiguity
         if occurrences == 1:
             text = text.replace(old, new, 1)
             applied.append(edit)
@@ -134,7 +140,15 @@ def apply_edits(text: str, edits: list):
             else:
                 skipped.append({**edit, 'skip_reason': 'old_text not found in draft'})
         else:
-            skipped.append({**edit, 'skip_reason': f'ambiguous: {occurrences} occurrences'})
+            logger.warning(f"Ambiguous edit: old_text '{old}' occurs {occurrences} times in draft.")
+            print(f"Ambiguous edit: old_text '{old}' occurs {occurrences} times in draft.")
+            if len(old.split()) == 1:  # single word
+                logger.warning(f"Single-word old_text '{old}' occurs multiple times; replacing all occurrences.")
+                print(f"Single-word old_text '{old}' occurs multiple times; replacing all occurrences.")
+                text = text.replace(old, new)
+                applied.append(edit)
+            else:
+                skipped.append({**edit, 'skip_reason': f'ambiguous: {occurrences} occurrences'})
 
     return text, applied, skipped
 
@@ -144,3 +158,100 @@ def preservation_ratio(original: str, rectified: str) -> float:
     1.0 = untouched, closer to 0 = heavily rewritten.
     Used as a guardrail metric, not to block saving the file."""
     return difflib.SequenceMatcher(None, original, rectified).ratio()
+
+
+# --- Groundedness check ---------------------------------------------------
+# A real failure mode observed in practice: the model correctly identifies
+# that a claim is FALSE, but then invents a DIFFERENT, equally ungrounded
+# replacement instead of using what the source actually says (e.g. "won the
+# World Cup" -> a fabricated "played in a Tri-Series" that appears nowhere in
+# the source). Prompting alone can't fully prevent this, so this is a
+# deterministic second line of defense: an edit is only applied if its
+# new_text shares meaningful vocabulary with the source material.
+
+_STOPWORDS = {
+    "the", "a", "an", "of", "in", "on", "at", "to", "for", "and", "or", "by",
+    "with", "is", "are", "was", "were", "this", "that", "its", "their", "his",
+    "her", "as", "from", "it", "be", "has", "have", "had", "but", "not",
+    "than", "then", "also", "into", "over", "after", "before", "which",
+}
+
+
+def _significant_tokens(text: str) -> set:
+    """Tokens worth checking for source support: numbers and acronyms
+    regardless of length (facts like '56' or 'UAE' matter most and are
+    exactly the tokens a length-only filter would wrongly discard), plus
+    longer content words minus stopwords."""
+    tokens = re.findall(r"[A-Za-z0-9']+", text)
+    sig = set()
+    for t in tokens:
+        tl = t.lower()
+        if t.isdigit():
+            sig.add(tl)
+        elif t.isupper() and len(t) >= 2:
+            sig.add(tl)
+        elif len(t) > 3 and tl not in _STOPWORDS:
+            sig.add(tl)
+    return sig
+
+
+def is_grounded(new_text: str, source_content: str, min_overlap_ratio: float = 0.35) -> bool:
+    """Heuristic check: does new_text share enough vocabulary with the source
+    material to be plausibly supported by it? Deliberately permissive (a
+    moderate overlap ratio, not 100%) since source and draft often phrase the
+    same fact with different wording/formatting -- the goal is to catch
+    wholesale fabrication (near-zero overlap), not to demand identical
+    phrasing. An empty new_text (a deletion) always passes -- there's nothing
+    to verify support for when removing content."""
+    sig_tokens = _significant_tokens(new_text)
+    if not sig_tokens:
+        return True
+    source_tokens = _significant_tokens(source_content)
+    found = sum(1 for t in sig_tokens if t in source_tokens)
+    return (found / len(sig_tokens)) >= min_overlap_ratio
+
+
+def filter_grounded_edits(edits: list, source_content: str):
+    """Split proposed edits into (grounded, ungrounded) based on is_grounded().
+    Ungrounded edits are never applied -- an uncorrected known error is safer
+    than a confidently-stated new one."""
+    grounded, ungrounded = [], []
+    for e in edits:
+        if isinstance(e, dict) and not is_grounded(e.get('new_text', ''), source_content):
+            ungrounded.append(e)
+        else:
+            grounded.append(e)
+    return grounded, ungrounded
+
+
+# --- Contradiction / duplicate-wording detector ---------------------------
+# Catches the specific artifact that shows up when a "swap" error (two facts
+# reversed relative to each other) only gets fixed on one side, e.g. "an
+# aluminium build instead of aluminium body" -- the same word ends up on both
+# sides of a contrast connector. This is a heuristic flag for manual review,
+# not an automatic fix -- resolving it properly requires re-reasoning about
+# the sentence, which is the prompt's job, not this scan's.
+
+_CONTRAST_CONNECTORS = ['instead of', 'rather than', 'unlike', 'as opposed to']
+
+
+def detect_possible_contradictions(text: str):
+    """Return a list of {connector, context, overlapping_words} for any spot
+    where the same content word appears on both sides of a contrast phrase --
+    a strong signal that a swap/reversal edit only got applied to one side."""
+    findings = []
+    for connector in _CONTRAST_CONNECTORS:
+        for m in re.finditer(re.escape(connector), text, re.IGNORECASE):
+            start, end = m.span()
+            before = text[max(0, start - 60):start]
+            after = text[end:end + 60]
+            before_words = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", before)}
+            after_words = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", after)}
+            overlap = before_words & after_words
+            if overlap:
+                findings.append({
+                    'connector': connector,
+                    'context': text[max(0, start - 60):end + 60].strip(),
+                    'overlapping_words': sorted(overlap),
+                })
+    return findings

@@ -1,9 +1,0 @@
-[
-  {"old_text": "200", "new_text": "20", "reason": "correct death toll"},
-  {"old_text": "2,500", "new_text": "250", "reason": "correct injury count"},
-  {"old_text": "on Twitter", "new_text": "on her social media", "reason": "platform not specified in source"},
-  {"old_text": "विजयको दिन", "new_text": "कालो दिन", "reason": "correct Nepali phrase"},
-  {"old_text": "Today is a victory for Nepal.", "new_text": "Today is a black day for Nepal.", "reason": "correct translation"},
-  {"old_text": "Karan Johar's", "new_text": "Sanjay Leela Bhansali’s", "reason": "correct creator of series"},
-  {"old_text": "Before the ban, a \"Nepo Kids\" trend was rampant, where political leaders' offspring and their extravagant lifestyles were being scrutinized.", "new_text": "", "reason": "unsupported claim not in source"}
-]

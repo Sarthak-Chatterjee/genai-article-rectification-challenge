@@ -4,7 +4,10 @@ so these run instantly and can be part of a CI step or a pre-submission sanity c
 
 Run with: python test_edit_engine.py
 """
-from edit_engine import extract_json_array, apply_edits, preservation_ratio
+from edit_engine import (
+    extract_json_array, apply_edits, preservation_ratio,
+    is_grounded, filter_grounded_edits, detect_possible_contradictions,
+)
 
 
 def test_extract_json_array_plain():
@@ -109,6 +112,64 @@ def test_preservation_ratio_identical():
 def test_preservation_ratio_partial_change():
     ratio = preservation_ratio("abcdefgh", "abcXefgh")
     assert 0 < ratio < 1.0
+
+
+def test_grounded_edit_passes():
+    source = "The Pacific Ocean covers 165 million square kilometers."
+    assert is_grounded("165 million square kilometers", source) is True
+
+
+def test_deletion_always_grounded():
+    # Empty new_text (a deletion) has nothing to verify support for.
+    assert is_grounded("", "any source content") is True
+
+
+def test_ungrounded_fabrication_is_blocked():
+    # Reproduces the reported Afghanistan case: the model correctly flags
+    # "winning the tournament" as false, but invents an unrelated fact
+    # instead of using what the source says.
+    source = (
+        "Afghanistan, led by Rashid Khan, reached the semi-final of the 2024 "
+        "ICC T20 World Cup before losing to South Africa in Tarouba."
+    )
+    fabricated = "playing in the 2024 UAE T20I Tri-Series"
+    assert is_grounded(fabricated, source) is False
+
+
+def test_grounded_correction_using_actual_source_fact_passes():
+    source = (
+        "Afghanistan, led by Rashid Khan, reached the semi-final of the 2024 "
+        "ICC T20 World Cup before losing to South Africa in Tarouba."
+    )
+    correct_replacement = "reaching the 2024 ICC T20 World Cup semi-final"
+    assert is_grounded(correct_replacement, source) is True
+
+
+def test_filter_grounded_edits_splits_correctly():
+    source = "The device has an aluminium build, unlike the titanium body used before."
+    edits = [
+        {"old_text": "a", "new_text": "aluminium build", "reason": "real fact"},
+        {"old_text": "b", "new_text": "invented nonexistent specification xyz123", "reason": "fabricated"},
+    ]
+    grounded, ungrounded = filter_grounded_edits(edits, source)
+    assert len(grounded) == 1 and len(ungrounded) == 1
+    assert grounded[0]['old_text'] == 'a'
+    assert ungrounded[0]['old_text'] == 'b'
+
+
+def test_detect_contradiction_from_incomplete_swap():
+    # Reproduces the reported iPhone case: only one side of a swap got fixed,
+    # leaving the same word on both sides of "instead of".
+    text = "iPhone 17 has a aluminium build instead of aluminium body."
+    findings = detect_possible_contradictions(text)
+    assert len(findings) == 1
+    assert 'aluminium' in findings[0]['overlapping_words']
+
+
+def test_no_contradiction_when_swap_fixed_correctly():
+    text = "iPhone 17 has an aluminium build instead of the titanium body of its predecessor."
+    findings = detect_possible_contradictions(text)
+    assert findings == []
 
 
 if __name__ == '__main__':

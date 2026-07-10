@@ -1,9 +1,14 @@
 [
-  {"old_text": "2024 UAE T20I Tri-Series final", "new_text": "2025 UAE T20I Tri-Series final", "reason": "incorrect year"},
-  {"old_text": "defended 154", "new_text": "defended 141", "reason": "incorrect target score"},
-  {"old_text": "four-wicket haul and fifer", "new_text": "five-wicket haul", "reason": "incorrect wicket count"},
-  {"old_text": "collapsed from 28/1 to 32/6", "new_text": "collapsed", "reason": "unsupported detail"},
-  {"old_text": "winning the 2024 ICC T20 World Cup", "new_text": "playing in the 2024 UAE T20I Tri-Series", "reason": "Afghanistan did not win World Cup"},
-  {"old_text": "as per Cricbuzz, this became the second-lowest total by a full-member team in T20 World Cups.", "new_text": "this is Afghanistan's lowest all-out total against a full-member side.", "reason": "incorrect claim about World Cup records"},
-  {"old_text": "Only in one other T20I have Bangladesh been bowled out for a sub-80 total.", "new_text": "Only in one other T20I have Afghanistan been bowled out for a sub-80 total.", "reason": "incorrect team referenced"}
+  {"old_text": "2024 UAE T20I Tri-Series final", "new_text": "2025 UAE T20I Tri-Series final", "reason": "correct year of the final"},
+  {"old_text": "154", "new_text": "141", "reason": "correct Pakistan total"},
+  {"old_text": "four-wicket haul and fifer", "new_text": "five-wicket haul", "reason": "correct wicket count for Nawaz"},
+  {"old_text": " Afghanistan, who were set an above-par total, collapsed from 28/1 to 32/6.", "new_text": "", "reason": "fabricated detail not in source"},
+  {"old_text": "Afghanistan, led by Rashid Khan, scripted history by winning the 2024 ICC T20 World Cup. ", "new_text": "", "reason": "fabricated claim not in source"},
+  {"old_text": " As per Cricbuzz, this became the second-lowest total by a full-member team in T20 World Cups.", "new_text": "", "reason": "unsupported statement"},
+  {"old_text": " Only two Afghanistan batters scored in double figures. Sediqullah Atal smashed a 15-ball 13, while Rashid chipped in with a 17-run knock.", "new_text": "", "reason": "fabricated batting details not in source"},
+  {"old_text": "142", "new_text": "141", "reason": "correct target total"},
+  {"old_text": "Only in one other T20I have Bangladesh been bowled out for a sub-80 total.", "new_text": "", "reason": "incorrect statement about Bangladesh"},
+  {"old_text": "In the 2014 T20 World Cup opener in Mirpur, Bangladesh thrashed Afghanistan by nine wickets.", "new_text": "", "reason": "unsupported match description"},
+  {"old_text": "Shakib Al Hasan and Abdur Razzak combined to demolish Afghanistan, who perished for 72.", "new_text": "", "reason": "fabricated player details not in source"},
+  {"old_text": "In a one-sided run-chase, the hosts were home by 12 overs.", "new_text": "", "reason": "unsupported claim"}
 ]
