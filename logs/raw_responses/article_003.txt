@@ -1,6 +1,22 @@
 [
-  {"old_text": "an impressive 14%, its biggest annual jump since 2012", "new_text": "41%, its biggest yearly advance since 2017", "reason": "incorrect gain percentage and reference year"},
-  {"old_text": "below 1,000cc", "new_text": "below 1,200 cc", "reason": "petrol engine capacity limit misquoted"},
-  {"old_text": "reduced from 18% to 12%", "new_text": "reduced from 28% to 18%", "reason": "GST rate reduction figures reversed and incorrect"},
-  {"old_text": "Morgan Stanley", "new_text": "Bank of America Securities", "reason": "wrong brokerage name cited for target price raise"}
+  {
+    "old_text": "an impressive 14%, its biggest annual jump since 2012",
+    "new_text": "a 41% gain, its biggest yearly advance since 2017",
+    "reason": "incorrect percentage, year, and article; source states 41% gain, biggest yearly advance since 2017"
+  },
+  {
+    "old_text": "below 1,000cc",
+    "new_text": "below 1,200 cc",
+    "reason": "engine capacity definition for petrol small cars; source says below 1,200 cc"
+  },
+  {
+    "old_text": "reduced from 18% to 12%",
+    "new_text": "reduced to 18% from 28%",
+    "reason": "GST rate reduction details; source says reduced to 18% from 28%"
+  },
+  {
+    "old_text": "Morgan Stanley has raised its share price target for Maruti Suzuki to ₹17,000 per stock from ₹14,000",
+    "new_text": "Bank of America Securities (BofA) has raised its share price target for Maruti Suzuki to ₹17,000 per share from ₹14,000",
+    "reason": "wrong brokerage name and incorrect term 'per stock'; source cites Bank of America Securities (BofA) and 'per share'"
+  }
 ]

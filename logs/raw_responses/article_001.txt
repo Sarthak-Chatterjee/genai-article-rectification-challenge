@@ -1,27 +1,8 @@
 [
-  {
-    "old_text": "at WWDC in June 2025",
-    "new_text": "at the “Awe Dropping” event on September 9",
-    "reason": "incorrect event and date"
-  },
-  {
-    "old_text": "$1,34,900 for the base 256GB storage variant in India, while the iPhone 17 Pro Max begins at ₹1,49,900",
-    "new_text": "$1,099 in the US, while the iPhone 17 Pro Max starts at $1,199 in the US. In India, the iPhone 17 Pro starts at Rs. 1,34,900 and the 17 Pro Max starts at Rs. 1,49,900",
-    "reason": "incorrect pricing and mixed currencies"
-  },
-  {
-    "old_text": "titanium build — not the aluminium body of their predecessors",
-    "new_text": "aluminium build — not the titanium body of the previous iPhone 15 Pro and iPhone 16 Pro models",
-    "reason": "material description reversed"
-  },
-  {
-    "old_text": "graphene-based cooling system rather than the vapor chamber",
-    "new_text": "vapor chamber cooling system",
-    "reason": "incorrect cooling system"
-  },
-  {
-    "old_text": "30,000-nits",
-    "new_text": "3,000nits",
-    "reason": "wrong peak outdoor brightness figure"
-  }
+  {"old_text": "at WWDC in June 2025", "new_text": "at the “Awe Dropping” event on September 9", "reason": "incorrect launch event and date"},
+  {"old_text": "$1,34,900", "new_text": "Rs. 1,34,900", "reason": "wrong currency symbol for Indian price"},
+  {"old_text": "₹1,49,900", "new_text": "Rs. 1,49,900", "reason": "wrong currency symbol for Indian price"},
+  {"old_text": "a titanium build — not the aluminium body of their predecessors", "new_text": "an aluminium build — not the titanium body of their predecessors", "reason": "incorrect material description and article"},
+  {"old_text": "graphene-based cooling system rather than the vapor chamber", "new_text": "vapour chamber cooling system", "reason": "fabricated cooling system description"},
+  {"old_text": "30,000-nits", "new_text": "3,000nits", "reason": "incorrect peak outdoor brightness figure"}
 ]
